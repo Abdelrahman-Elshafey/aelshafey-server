@@ -2,30 +2,30 @@
 
 > **The one place that names every project.** Each project's own repo describes only itself and links here for the rest, so the projects never have to know about each other.
 > Update this file whenever a project joins, leaves, or changes something in the tables below (a name, a port, a bucket, a way in).
-> **Current as of 2026-12-03** (after the edge cutover; HarmonySmiles' Stage 0b stack built, not yet deployed).
+> **Current as of 2026-12-03** (HarmonySmiles live behind the edge).
 
 ## 1. Who is where
 
 | | **edge** (this repo) | **UrConnections** | **FreuTransfer** | **HarmonySmiles** |
 |---|---|---|---|---|
-| Status | live since 2026-12-03 | live (v2 since 2026-10-27) | live (since 2026-11) | **not deployed yet**: its Stage 0b stack is built (repo `compose.prod.yml`); the server steps are next |
+| Status | live since 2026-12-03 | live (v2 since 2026-10-27) | live (since 2026-11) | live since 2026-12-03 |
 | Repo | `aelshafey-server` | `UrConnection` | `FreuTransfer` | `HarmonySmiles` |
-| Address | (all hostnames below) | https://urconnections.aelshafey.com | https://freutransfer.aelshafey.com | https://harmonysmiles.aelshafey.com (once deployed) |
+| Address | (all hostnames below) | https://urconnections.aelshafey.com | https://freutransfer.aelshafey.com | https://harmonysmiles.aelshafey.com |
 | Folder on the server | `~/apps/edge` | `~/apps/urconnections` | `~/apps/freutransfer` | `~/apps/harmonysmiles` |
 | Compose project | `edge` | `urconnections-prod` | `freutransfer-prod` | `harmonysmiles-prod` |
 | Way in | owns 80/443 | **behind the edge** | **its own Cloudflare Tunnel** (outbound) | **behind the edge** |
-| DNS (Cloudflare) | — | `A urconnections → 15.235.241.21`, grey cloud | proxied record created by the tunnel | `A harmonysmiles → 15.235.241.21`, grey cloud (to create) |
+| DNS (Cloudflare) | — | `A urconnections → 15.235.241.21`, grey cloud | proxied record created by the tunnel | `A harmonysmiles → 15.235.241.21`, grey cloud |
 | Published ports | **80, 443, 443/udp** (the only ones) | none | none | none (rule) |
 | Network to the edge | joins every `edge-<project>` | `edge-urconnections`, alias `urconnections-gateway` | — | `edge-harmonysmiles`, alias `harmonysmiles-gateway` |
 | Gateway (inside the project) | — | Caddy `gateway` :80 (`Caddyfile`: routes, CSP, headers) | nginx `web` :8080 (routing + headers) | Caddy `gateway` :80 (`docker/gateway/Caddyfile`: `/api/*`, static `frontend/`, CSP, headers) |
 | HTTPS / certificates | Let's Encrypt, volume `edge_caddy_data` | by the edge | by Cloudflare | by the edge |
-| Visitor IP reaches the app as | — | `X-Forwarded-For`, **2 hops** (`trust proxy` 2) | `CF-Connecting-IP` | `X-Forwarded-For`, **2 hops** (`TRUST_PROXY_HOPS=2`; live check pending) |
+| Visitor IP reaches the app as | — | `X-Forwarded-For`, **2 hops** (`trust proxy` 2) | `CF-Connecting-IP` | `X-Forwarded-For`, **2 hops** (`TRUST_PROXY_HOPS=2`; one-time check with a real sign-in pending) |
 
 ## 2. Deploys, images, backups, monitoring
 
 | | UrConnections | FreuTransfer | edge | HarmonySmiles |
 |---|---|---|---|---|
-| Release | PR `dev` → `main` | PR `dev` → `main` | push to `main` (Validate check), then `git pull` + reload by hand | PR `dev` → `main` |
+| Release | PR `dev` → `main` | PR `dev` → `main` | push to `main` (Validate check), then `git pull` + reload by hand | from `dev` until the end of its plan (`main` untouched), then PR `dev` → `main` |
 | Deploy | GitHub Actions, **automatic** (environment `staging`) | GitHub Actions, **waits for the owner's approval** (environment `production`) | by hand | **by hand** on the server: `sh scripts/deploy.sh <commit>` (no Actions deploy yet) |
 | Server script | `scripts/deploy.sh` (forced command of its deploy key) | `scripts/deploy.sh` (forced command of its deploy key) | — | `scripts/deploy.sh` (run by hand; no deploy key) |
 | Deploy key line in `~/.ssh/authorized_keys` | `command="sh /home/ubuntu/apps/urconnections/scripts/deploy.sh",restrict … github-actions-deploy@urconnections` | `command="sh /home/ubuntu/apps/freutransfer/scripts/deploy.sh",restrict … freutransfer-deploy` | — | — |
@@ -35,9 +35,9 @@
 | Database | Postgres 18 (`postgres:18-alpine`), volume `urconnections-prod_pgdata` | Postgres 18.6, volume `freutransfer-prod_pgdata` | — | Postgres 18 (`postgres:18-alpine`), volume `harmonysmiles-prod_pgdata`; the API uses its own role `harmonysmiles_app` |
 | Files | Garage (avatars), volume `urconnections-prod_garage` | — | — | — |
 | Local backups | `backup` service: dump at start + every 24 h, 14 days, volume `urconnections-prod_backups` | `backup` service: every 24 h, 14 days, volume `freutransfer-prod_backups` | — (config is in git; certificates re-issue if lost) | `backup` service: dump at start + every 24 h, 14 days, volume `harmonysmiles-prod_backups` |
-| Off-site (Cloudflare R2) | bucket `urconnections-backups` (dumps + `storage/` avatars), every 6 h, 30 days | bucket `freutransfer-backups`, every 6 h, 30 days | — | bucket `harmonysmiles-backups`, every 6 h, 30 days (bucket to create) |
+| Off-site (Cloudflare R2) | bucket `urconnections-backups` (dumps + `storage/` avatars), every 6 h, 30 days | bucket `freutransfer-backups`, every 6 h, 30 days | — | bucket `harmonysmiles-backups`, every 6 h, 30 days, plus a copy of the pre-deploy dump on every deploy |
 | R2 keys | scoped to its own bucket | scoped to its own bucket | — | scoped to its own bucket |
-| Monitoring | UptimeRobot on `/api/health` every 5 min | GitHub workflow **Monitor**, daily 07:00 UTC (site, data, backup age) | the projects' monitors go through it | planned: UptimeRobot on `/api/health/db` |
+| Monitoring | UptimeRobot on `/api/health` every 5 min | GitHub workflow **Monitor**, daily 07:00 UTC (site, data, backup age) | the projects' monitors go through it | UptimeRobot on `/api/health/db` every 5 min |
 | Health URL | `/api/health` → `{"ok":true,"db":"up"}` | `/health` → `{"status":"ok"}` | — | `/api/health` → `{"status":"ok"}`, `/api/health/db` → `{"status":"ok","db":"up"}` |
 | Rollback | re-run an older Deploy run (or `sh scripts/deploy.sh <commit>`) | re-run an older run | `git checkout <commit> -- caddy/` + reload | `sh scripts/deploy.sh <older commit>` |
 

@@ -76,7 +76,7 @@ The `caddy` folder is mounted as a folder, not file by file, so `git pull` + rel
 ## Adding a project
 
 1. **Memory first.** The VPS has 4 GB. `docker stats --no-stream` shows what each container uses; leave room for the new stack (each Postgres alone is ~50–100 MB).
-2. **DNS**: Cloudflare → `aelshafey.com` → DNS → an `A` record `<name>` → `15.235.241.21`, proxy off (grey cloud). Check: `nslookup <name>.aelshafey.com 1.1.1.1`.
+2. **DNS**: Cloudflare → `aelshafey.com` → DNS → an `A` record `<name>` → `15.235.241.21`, proxy off (grey cloud). Check: `nslookup <name>.aelshafey.com 1.1.1.1`. **Before step 5's reload**: the reload makes Caddy ask for the certificate at once, and without the record that try fails (NXDOMAIN) and may hang (see step 6).
 3. **Network**, once, on the server: `docker network create edge-<project>`.
 4. **The project's stack** publishes **no** ports. Its gateway (a Caddy or nginx listening on plain HTTP :80) joins two networks: the project's own default network, and `edge-<project>` (declared `external: true`) with a unique alias `<project>-gateway`. The alias must be unique on the whole server: the edge is on every project's network, and two gateways both called `gateway` would be ambiguous to it. Nothing else of the project joins `edge-<project>`. If the project needs the visitor's IP: its gateway trusts the edge (`trusted_proxies static private_ranges` in Caddy) and its app counts **2** proxy hops (edge + gateway).
 5. **This repo**: add the network to `compose.yml` (under the service's `networks:` and under the top-level `networks:` with `external: true`), and a site file `caddy/sites/<project>.caddy`:
@@ -93,7 +93,7 @@ The `caddy` folder is mounted as a folder, not file by file, so `git pull` + rel
    docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile   # serve the new hostname
    ```
    Why the extra `network connect`: a running container can't pick up a new network from a reload, and `docker compose up -d` recreates Caddy (a second or two of downtime for every site). Connecting live serves the new site at once; writing it in `compose.yml` keeps the file true, so a reboot or a later recreate attaches the network by itself. Because `compose.yml` changed, the next `docker compose up -d` **will** recreate Caddy once: run it at a quiet moment (or leave it, the live connection already works).
-6. **Check**: `curl -sI https://<name>.aelshafey.com/` → `HTTP/2 200` (or the app's answer), `strict-transport-security` present, `server` absent. The first request may take a few seconds while Caddy gets the certificate.
+6. **Check**: `curl -sI https://<name>.aelshafey.com/` → `HTTP/2 200` (or the app's answer), `strict-transport-security` present, `server` absent. The first request may take a few seconds while Caddy gets the certificate. If HTTPS fails the handshake: `docker logs edge-caddy-1 2>&1 | grep -i <name> | tail`; for NXDOMAIN, or a `trying to solve challenge` with no result after it, check the DNS, then `docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile --force` (a plain reload of an unchanged config does nothing; `--force` starts a new attempt; graceful, the other sites keep serving). Happened when HarmonySmiles joined (2026-12-03).
 
 ## Server-wide cleanup (by hand, now and then)
 
