@@ -14,6 +14,7 @@ When a service disappears from a compose file, `docker compose up` doesn't remov
 
 - [ ] This repo on GitHub, **public** (it holds no secrets: the ACME email is in the gitignored `.env`), so the server can clone it over https without a key.
 - [ ] UrConnections' Stage 18 PR merged into `dev`. Do **not** release (dev → main) yet: the release is step 4, and steps 4 to 7 must happen together (next section).
+- [ ] FreuTransfer is not affected: it publishes no ports and reaches the internet through its own Cloudflare Tunnel, so it never passes through 80/443. Don't run its deploy during the cutover anyway (one change at a time). Its health now, to compare after: `curl -s https://freutransfer.aelshafey.com/health`
 - [ ] On the server, the volume name (expected `urconnections-prod_caddy_data`):
   ```bash
   docker volume ls | grep caddy
@@ -83,6 +84,7 @@ docker stop urconnections-prod-caddy-1 && (cd ~/apps/edge && docker compose up -
 - [ ] On the server: `docker ps --format '{{.Names}}\t{{.Ports}}'`: only `edge-caddy-1` publishes ports
 - [ ] On the server: `cd ~/apps/edge && docker compose logs caddy | grep -iE "error|certificate obtained"`: no errors, and no new certificate obtained
 - [ ] Backups still run: `dc exec backup ls -t /backups | head -2` (today's dump from step 1)
+- [ ] FreuTransfer unchanged: `curl -s https://freutransfer.aelshafey.com/health` answers as before, and on the server `docker ps --filter name=freutransfer` shows all its containers up
 
 ## Rollback (if a check in step 8 fails and can't be fixed in minutes)
 

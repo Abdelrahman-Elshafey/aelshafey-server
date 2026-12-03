@@ -21,13 +21,14 @@ The admin (you):  your PC ──SSH, key only──▶ ubuntu@15.235.241.21
 | Folder on the server | What runs there |
 |---|---|
 | `~/apps/edge` | This repo: the only container with published ports (80, 443) |
-| `~/apps/urconnections` | UrConnections (repo `UrConnection`), deployed by its own CI |
+| `~/apps/urconnections` | UrConnections (repo `UrConnection`), deployed by its own CI, behind the edge |
+| `~/apps/freutransfer` | FreuTransfer (repo `FreuTransfer`), deployed by its own CI; reaches the internet through its own Cloudflare Tunnel (outbound, no ports), so the edge isn't in its path (README, "Two ways in") |
 | `~/apps/<project>` | Each next project, with its own stack, network and deploy |
 
 | Piece | Choice | Why |
 |---|---|---|
 | Domain | `aelshafey.com`, bought at **Cloudflare Registrar** | Sold at cost (renewal = first-year price). One personal domain for every portfolio project: each project gets a subdomain, so CV links never change. |
-| DNS | Cloudflare DNS, one `A` record per project (`urconnections` → `15.235.241.21`, …), **DNS only (grey cloud)** | Simplest start: visitors reach the server directly, the edge Caddy gets its own certificates, and the apps see real client IPs (rate limits). The orange-cloud proxy is a later step (see §10). |
+| DNS | Cloudflare DNS. Behind the edge: one `A` record per project (`urconnections` → `15.235.241.21`, …), **DNS only (grey cloud)**. Through a tunnel: the proxied record Cloudflare creates for it (`freutransfer`) | Simplest start: visitors reach the server directly, the edge Caddy gets its own certificates, and the apps see real client IPs (rate limits). The orange-cloud proxy is a later step (see §10). |
 | Server | **OVHcloud VPS-1**: 2 vCore, 4 GB RAM, 40 GB NVMe, unlimited traffic, IPv4 + daily backup + anti-DDoS included | ~$4.50/month. Hetzner's cheap plans were out of stock (Oct 2026). UrConnections' stack needs ~150 MB RAM; check `docker stats --no-stream` before adding a project, since memory is the first limit. |
 | OS | **Ubuntu 26.04 LTS** | LTS = about 5 years of security updates. Docker supports it officially. |
 

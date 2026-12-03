@@ -7,7 +7,9 @@ The server and the domain belong to no project; each project runs as its own ind
 VPS
 ├── ~/apps/edge             this repo: Caddy on 80/443, HTTPS + "hostname → project gateway"
 ├── ~/apps/urconnections    UrConnection's stack: no published ports; its gateway joins edge-urconnections
-└── ~/apps/<project>        every next project, same pattern
+├── ~/apps/freutransfer     FreuTransfer's stack: no published ports; reaches the internet through its own
+│                           Cloudflare Tunnel (outbound), so the edge is not in its path
+└── ~/apps/<project>        every next project: behind the edge (default) or its own tunnel
 ```
 
 - **[docs/SERVER_SETUP.md](docs/SERVER_SETUP.md)**: how the server itself is built (domain, DNS, SSH, firewall, updates, Docker, the edge), with the commands and the *why* of each step. Runbook for rebuilding it from scratch.
@@ -22,6 +24,21 @@ visitor ──https──▶ edge (this repo) ──http, inside Docker──▶
 ```
 
 Each project gets **its own Docker network** (`edge-<project>`) that only the edge and that project's gateway join. Projects can't reach each other, and a gateway that trusts "private IPs" to report the visitor's address effectively trusts only the edge.
+
+## Two ways in
+
+Every project keeps the same rule, **no published ports**, and reaches visitors in one of two ways:
+
+| | Behind the edge (default) | Its own Cloudflare Tunnel |
+|---|---|---|
+| Used by | UrConnections | FreuTransfer (since 2026-11, chosen while UrConnections still held 80/443) |
+| How | DNS `A` record → the VPS (grey cloud); the edge does HTTPS and forwards to `<project>-gateway:80` | A `cloudflared` container in the project dials **out** to Cloudflare; DNS is a proxied record Cloudflare creates for the tunnel; HTTPS ends at Cloudflare |
+| This repo | a network in `compose.yml` + a site file | nothing |
+| Visitor IP | `X-Forwarded-For`, 2 hops (edge + gateway) | `CF-Connecting-IP` from Cloudflare |
+| If Cloudflare is down | site still up (Cloudflare only answers DNS) | site down (Cloudflare is in the request path) |
+| Gives | own certificates, no third party in the request path | hidden server IP, Cloudflare's DDoS protection, no certificates to run |
+
+Both are fine; the edge is the default because it keeps the request path on hardware you control. Moving a project from one to the other is that project's own change (its repo, its stage), plus a site file here when it joins the edge.
 
 ## Files
 
@@ -75,6 +92,16 @@ The `caddy` folder is mounted as a folder, not file by file, so `git pull` + rel
    ```
    Why the extra `network connect`: a running container can't pick up a new network from a reload, and `docker compose up -d` recreates Caddy (a second or two of downtime for every site). Connecting live serves the new site at once; writing it in `compose.yml` keeps the file true, so a reboot or a later recreate attaches the network by itself. Because `compose.yml` changed, the next `docker compose up -d` **will** recreate Caddy once: run it at a quiet moment (or leave it, the live connection already works).
 6. **Check**: `curl -sI https://<name>.aelshafey.com/` → `HTTP/2 200` (or the app's answer), `strict-transport-security` present, `server` absent. The first request may take a few seconds while Caddy gets the certificate.
+
+## Server-wide cleanup (by hand, now and then)
+
+No project's deploy may clean up anything that isn't its own: the server is shared, and a global `docker image prune -a` in one project's deploy would delete other projects' rollback images. Each deploy removes only its own older images. What's left (old base images after updates, dangling layers) is cleaned here, by hand, when `df -h /` shows the disk filling:
+```bash
+docker system df                 # what uses the disk
+docker image prune               # dangling images only (no tag, no container): safe for every project
+docker image prune -a --filter "until=720h"   # also unused tagged images older than 30 days: rollbacks then download again
+```
+Never `docker system prune` or `docker network prune` (next section).
 
 ## When the edge won't start
 
