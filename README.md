@@ -9,6 +9,7 @@ VPS
 ├── ~/apps/urconnections    UrConnection's stack: no published ports; its gateway joins edge-urconnections
 ├── ~/apps/freutransfer     FreuTransfer's stack: no published ports; reaches the internet through its own
 │                           Cloudflare Tunnel (outbound), so the edge is not in its path
+├── ~/apps/harmonysmiles    HarmonySmiles' stack: no published ports; its gateway joins edge-harmonysmiles
 └── ~/apps/<project>        every next project: behind the edge (default) or its own tunnel
 ```
 
@@ -32,7 +33,7 @@ Every project keeps the same rule, **no published ports**, and reaches visitors 
 
 | | Behind the edge (default) | Its own Cloudflare Tunnel |
 |---|---|---|
-| Used by | UrConnections | FreuTransfer (since 2026-11, chosen while UrConnections still held 80/443) |
+| Used by | UrConnections, HarmonySmiles | FreuTransfer (since 2026-11, chosen while UrConnections still held 80/443) |
 | How | DNS `A` record → the VPS (grey cloud); the edge does HTTPS and forwards to `<project>-gateway:80` | A `cloudflared` container in the project dials **out** to Cloudflare; DNS is a proxied record Cloudflare creates for the tunnel; HTTPS ends at Cloudflare |
 | This repo | a network in `compose.yml` + a site file | nothing |
 | Visitor IP | `X-Forwarded-For`, 2 hops (edge + gateway) | `CF-Connecting-IP` from Cloudflare |

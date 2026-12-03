@@ -4,6 +4,7 @@
 #   docker compose logs -f caddy                                      follow the logs
 #
 #   visitor ──https──▶ edge caddy ──http──┬─ network edge-urconnections ─▶ urconnections-gateway:80
+#                                         ├─ network edge-harmonysmiles ─▶ harmonysmiles-gateway:80
 #                                         └─ (one network per project)  ─▶ <project>-gateway:80
 #
 # The edge does only two things: HTTPS (certificates, HTTP→HTTPS redirect, HSTS) and
@@ -38,9 +39,12 @@ services:
     # so no stack owns it and `docker compose down` in one stack never removes it.
     networks:
       - edge-urconnections
+      - edge-harmonysmiles
 
 networks:
   edge-urconnections:
+    external: true
+  edge-harmonysmiles:
     external: true
 
 volumes:

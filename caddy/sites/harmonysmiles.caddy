@@ -1,0 +1,7 @@
+# HarmonySmiles (repo: HarmonySmiles). Its gateway joins the network edge-harmonysmiles under
+# the name harmonysmiles-gateway. Routes, CSP and other headers live in the project's
+# docker/gateway/Caddyfile.
+harmonysmiles.aelshafey.com {
+	import https_defaults
+	reverse_proxy harmonysmiles-gateway:80
+}
