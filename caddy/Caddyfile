@@ -1,0 +1,26 @@
+# The edge's Caddyfile. Docs: https://caddyserver.com/docs/caddyfile
+# Every site lives in its own file in sites/ (one per hostname), imported at the end.
+
+# Global options: apply to the whole server, not to one site.
+{
+	# Let's Encrypt writes here when a certificate is about to expire and renewal keeps failing.
+	# From .env (gitignored), so the address isn't published in the repo.
+	email {$ACME_EMAIL}
+}
+
+# A snippet: a named block that sites paste in with `import https_defaults`, so no site can
+# forget these. They belong at the edge because only the outermost server controls them.
+(https_defaults) {
+	header {
+		# SECURITY: HSTS. After one HTTPS visit, the browser refuses plain HTTP to this host for
+		# a year, so nobody on the network can downgrade a later visit. It belongs with HTTPS,
+		# which is done here. No includeSubDomains / preload: they would bind every other
+		# subdomain of aelshafey.com, and preload is hard to undo.
+		Strict-Transport-Security "max-age=31536000"
+		# Don't advertise the server software. The projects' gateways remove their own Server
+		# header, but this Caddy adds one again on the way out, so only the edge can drop it.
+		-Server
+	}
+}
+
+import /etc/caddy/sites/*.caddy

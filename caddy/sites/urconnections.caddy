@@ -1,0 +1,6 @@
+# UrConnections (repo: UrConnection). Its gateway joins the network edge-urconnections under
+# the name urconnections-gateway. Routes, CSP and other headers live in the project's Caddyfile.
+urconnections.aelshafey.com {
+	import https_defaults
+	reverse_proxy urconnections-gateway:80
+}

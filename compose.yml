@@ -1,0 +1,48 @@
+# The server's front door: one Caddy that owns ports 80 and 443 for every project on this VPS.
+#   docker compose up -d                                              start (or apply compose.yml changes)
+#   docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile   apply Caddyfile/site changes, no downtime
+#   docker compose logs -f caddy                                      follow the logs
+#
+#   visitor ──https──▶ edge caddy ──http──┬─ network edge-urconnections ─▶ urconnections-gateway:80
+#                                         └─ (one network per project)  ─▶ <project>-gateway:80
+#
+# The edge does only two things: HTTPS (certificates, HTTP→HTTPS redirect, HSTS) and
+# "hostname → that project's gateway". Paths, CSP and every other project rule live in the
+# project's own gateway, so a project can change them without touching this repo.
+
+# A fixed project name, so the volumes are always edge_caddy_data / edge_caddy_config,
+# whatever the folder is called.
+name: edge
+
+services:
+  caddy:
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    # The only published ports on the whole server. Docker bypasses ufw, so a port published
+    # here is open to the internet: no project may publish ports of its own.
+    ports:
+      - "80:80" # Let's Encrypt's HTTP-01 check + redirect to https://
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env (see .env.example)}
+    volumes:
+      # The FOLDER, not single files: a single-file bind mount keeps pointing at the old file
+      # after `git pull` replaces it (docs/SERVER_SETUP.md, "single-file mounts"). With the
+      # folder, `caddy reload` always reads the current Caddyfile and site files.
+      - ./caddy:/etc/caddy:ro
+      - caddy_data:/data # certificates + ACME account: losing it means re-issuing every certificate
+      - caddy_config:/config
+    # One network per project, shared only by the edge and that project's gateway, so
+    # projects can't reach each other. Each is created once by hand (docker network create),
+    # so no stack owns it and `docker compose down` in one stack never removes it.
+    networks:
+      - edge-urconnections
+
+networks:
+  edge-urconnections:
+    external: true
+
+volumes:
+  caddy_data:
+  caddy_config:
