@@ -1,0 +1,29 @@
+# Checks the edge's config on every push, before it reaches the server.
+# Why: on the server a broken Caddyfile only makes `caddy reload` fail (the old config keeps
+# running), but the broken file stays on disk, and the next reboot or restart loads it: then
+# every site on the server is down. So: green here before `git pull` on the server.
+name: Validate
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ACME_EMAIL: ci@example.com # a placeholder: the real one lives only in the server's .env
+    steps:
+      - uses: actions/checkout@v5
+
+      # compose.yml parses and every required variable is named (external networks aren't checked here).
+      - name: compose.yml
+        run: docker compose config --quiet
+
+      # The same image as on the server, the same mount: the Caddyfile and every site file parse.
+      - name: Caddyfile
+        run: docker run --rm -e ACME_EMAIL -v "$PWD/caddy:/etc/caddy:ro" caddy:2.11-alpine caddy validate --config /etc/caddy/Caddyfile

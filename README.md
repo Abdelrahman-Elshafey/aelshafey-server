@@ -34,6 +34,8 @@ Each project gets **its own Docker network** (`edge-<project>`) that only the ed
 
 ## Day to day (on the server, in `~/apps/edge`)
 
+Push a change first and wait for the **Validate** check on GitHub to be green ([.github/workflows/validate.yml](.github/workflows/validate.yml): `docker compose config` + `caddy validate`). Only then pull it on the server.
+
 ```bash
 git pull                                                          # get the latest config
 docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile   # apply it, no downtime
@@ -41,7 +43,9 @@ docker compose logs -f caddy                                      # certificates
 docker compose ps
 ```
 
-**A reload never takes the sites down.** Caddy builds the new config next to the running one and switches only if it is valid. If the new config is broken (a typo, a bad directive), `caddy reload` prints the error and the **old config keeps running**. Fix the file and reload again. (A full `docker compose restart` with a broken config would leave Caddy unable to start, so always try a reload first.)
+**A reload never takes the sites down.** Caddy builds the new config next to the running one and switches only if it is valid. If the new config is broken (a typo, a bad directive), `caddy reload` prints the error and the **old config keeps running**. Fix the file and reload again.
+
+**But never leave a config that failed to reload on the server.** The broken file is still on disk, and the next restart (a reboot, a Docker update, `docker compose restart`) loads it: Caddy can't start and **every site is down**. Fix it at once, or go back: `git checkout <last good commit> -- caddy/` and reload.
 
 Check a change before applying it:
 ```bash
@@ -69,8 +73,14 @@ The `caddy` folder is mounted as a folder, not file by file, so `git pull` + rel
    docker network connect edge-<project> edge-caddy-1                  # join the new network live, no restart
    docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile   # serve the new hostname
    ```
-   Why the extra `network connect`: a running container can't pick up a new network from a reload, and `docker compose up -d` would recreate Caddy (a second or two of downtime for every site). Connecting live and also writing it in `compose.yml` means the next planned `up -d` simply finds everything as the file says.
+   Why the extra `network connect`: a running container can't pick up a new network from a reload, and `docker compose up -d` recreates Caddy (a second or two of downtime for every site). Connecting live serves the new site at once; writing it in `compose.yml` keeps the file true, so a reboot or a later recreate attaches the network by itself. Because `compose.yml` changed, the next `docker compose up -d` **will** recreate Caddy once: run it at a quiet moment (or leave it, the live connection already works).
 6. **Check**: `curl -sI https://<name>.aelshafey.com/` → `HTTP/2 200` (or the app's answer), `strict-transport-security` present, `server` absent. The first request may take a few seconds while Caddy gets the certificate.
+
+## When the edge won't start
+
+The edge joins every network listed in `compose.yml`, and Docker refuses to start a container whose network is missing. One missing network = **every site down**, not just that project's.
+- **Never** run `docker network prune` or `docker system prune` on this server: with a stack stopped, they would delete its `edge-<project>` network.
+- Recovery: `docker compose logs caddy` / `docker compose up -d` names the missing network. Create it again (`docker network create edge-<project>`), then `docker compose up -d --force-recreate` (a container still points at the old network's id, so it must be recreated). Then restart that project's gateway, so it joins the new network too.
 
 ## Removing a project
 

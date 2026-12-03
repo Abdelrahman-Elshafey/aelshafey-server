@@ -13,13 +13,15 @@ When a service disappears from a compose file, `docker compose up` doesn't remov
 ## Before the day
 
 - [ ] This repo on GitHub, **public** (it holds no secrets: the ACME email is in the gitignored `.env`), so the server can clone it over https without a key.
-- [ ] UrConnections' Stage 18 PR merged into `dev`. Do **not** release (dev → main) yet: that deploy needs the network from step 3.
+- [ ] UrConnections' Stage 18 PR merged into `dev`. Do **not** release (dev → main) yet: the release is step 4, and steps 4 to 7 must happen together (next section).
 - [ ] On the server, the volume name (expected `urconnections-prod_caddy_data`):
   ```bash
   docker volume ls | grep caddy
   ```
 
 ## The cutover (one SSH session)
+
+> **Keep steps 4 → 7 to a few minutes, in one sitting.** Between the release deploy and the switch, the old `caddy` serves the site only because it still has the old Caddyfile in memory. If it restarts for any reason (a crash, a reboot, a Docker package update from unattended-upgrades restarting all containers), it reads the *new* Caddyfile: plain HTTP on `:80`, no certificates, **HTTPS down**. If that happens, don't debug it: do step 7 at once (the edge is the fix).
 
 **1. Backup, and note the commit to roll back to.**
 ```bash
@@ -39,12 +41,12 @@ docker compose create
 
 **3. Copy the certificates** instead of issuing new ones (Let's Encrypt has rate limits, and a copy keeps the ACME account). Copy, never move: the old volume is the rollback.
 ```bash
-docker run --rm -v urconnections-prod_caddy_data:/from:ro -v edge_caddy_data:/to alpine cp -a /from/. /to/
+docker run --rm -v urconnections-prod_caddy_data:/from:ro -v edge_caddy_data:/to alpine   sh -c 'cp -a /from/. /to/ && rm -rf /to/caddy/locks'   # locks belong to the running old Caddy, not to the copy
 docker run --rm -v edge_caddy_data:/d alpine find /d/caddy/certificates -name '*.crt'
 # → .../urconnections.aelshafey.com/urconnections.aelshafey.com.crt
 ```
 
-**4. Release UrConnections**: on GitHub, the PR dev → main, merge. The Deploy workflow runs `scripts/deploy.sh`: the new `gateway` starts (no ports, on `edge-urconnections`), the old `caddy` keeps serving, and the smoke test passes through it. Wait for the run to be green.
+**4. Release UrConnections**: on GitHub, the PR dev → main, merge. The Deploy workflow runs `scripts/deploy.sh` (it would also create `edge-urconnections` if step 2 had been skipped): the new `gateway` starts (no ports, on `edge-urconnections`), the old `caddy` keeps serving, and the smoke test passes through it. Wait for the run to be green.
 ```bash
 cd ~/apps/urconnections && dc ps        # gateway running; `docker ps` still shows urconnections-prod-caddy-1 with 80/443
 ```
