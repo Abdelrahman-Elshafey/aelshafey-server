@@ -1,5 +1,8 @@
 # Cutover: the front door moves out of UrConnections (December 2026)
 
+> **Done 2026-12-03.** Release `bce7c56` (UrConnection PR #43) deployed with the old Caddy still serving; switch at about 13:10 UTC, a few seconds of downtime. Checked: `/api/health` through the edge, HTTP/2 200, CSP from the gateway, HSTS from the edge, no `Server` header, `http://` → 308, the **same** certificate (Let's Encrypt YE2, until 2027-01-17: copied, not re-issued), sign-in, the client IP stored for a new session = the owner's real IP, FreuTransfer `/health` unchanged. Before it: the server was updated and rebooted, and every container of both projects came back by itself.
+> **Still open:** from about 2026-12-10 the "Afterwards" cleanup below; around 2026-12-20 the edge's first own renewal (Caddy's renewal window opens 2026-12-17): `docker compose logs caddy | grep -i "certificate obtained"`.
+
 **Before:** UrConnections' `compose.prod.yml` ran the Caddy that owned ports 80/443 for the whole server (service `caddy`, certificates in the volume `urconnections-prod_caddy_data`).
 **After:** this repo's edge owns 80/443; UrConnections publishes no ports, and its `gateway` joins `edge-urconnections`.
 **Downtime:** a few seconds (step 7). The new UrConnections version deploys with **no** downtime, because the old `caddy` container keeps running until it is stopped by hand.

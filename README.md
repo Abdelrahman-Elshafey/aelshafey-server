@@ -12,8 +12,9 @@ VPS
 └── ~/apps/<project>        every next project: behind the edge (default) or its own tunnel
 ```
 
+- **[docs/PROJECTS.md](docs/PROJECTS.md)**: **every project on the server** in one place: addresses, folders, compose projects, ways in, networks, deploys, images, backups, monitoring, the names each must keep unique, the ports on the PC, and open points between projects. The only file that names them all.
 - **[docs/SERVER_SETUP.md](docs/SERVER_SETUP.md)**: how the server itself is built (domain, DNS, SSH, firewall, updates, Docker, the edge), with the commands and the *why* of each step. Runbook for rebuilding it from scratch.
-- **[docs/CUTOVER.md](docs/CUTOVER.md)**: the one-time move of the front door out of UrConnection (December 2026), with its rollback plan.
+- **[docs/CUTOVER.md](docs/CUTOVER.md)**: the one-time move of the front door out of UrConnection, **done 2026-12-03** (kept as the record and as a pattern).
 
 ## The rule
 

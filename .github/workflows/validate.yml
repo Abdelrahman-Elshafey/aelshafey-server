@@ -18,7 +18,9 @@ jobs:
     env:
       ACME_EMAIL: ci@example.com # a placeholder: the real one lives only in the server's .env
     steps:
-      - uses: actions/checkout@v5
+      # SECURITY: pinned to a commit, not a tag (a tag can be moved to other code); the same
+      # commit FreuTransfer pins. Update by replacing the hash with a newer release's commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # compose.yml parses and every required variable is named (external networks aren't checked here).
       - name: compose.yml

@@ -25,6 +25,8 @@ The admin (you):  your PC ──SSH, key only──▶ ubuntu@15.235.241.21
 | `~/apps/freutransfer` | FreuTransfer (repo `FreuTransfer`), deployed by its own CI; reaches the internet through its own Cloudflare Tunnel (outbound, no ports), so the edge isn't in its path (README, "Two ways in") |
 | `~/apps/<project>` | Each next project, with its own stack, network and deploy |
 
+Every detail per project (deploys, images, backups, monitoring, unique names, the PC's ports): **[PROJECTS.md](PROJECTS.md)**.
+
 | Piece | Choice | Why |
 |---|---|---|
 | Domain | `aelshafey.com`, bought at **Cloudflare Registrar** | Sold at cost (renewal = first-year price). One personal domain for every portfolio project: each project gets a subdomain, so CV links never change. |
